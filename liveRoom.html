@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WSS 直播数据测试</title>
+
+    <!-- 优先使用 BootCDN（国内稳定） -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/vue/3.3.4/vue.global.min.js"></script>
+
+    <!-- 如果 BootCDN 失败，尝试 unpkg -->
+    <script>
+        if (typeof Vue === 'undefined') {
+            document.write('<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"><\/script>');
+            console.warn('BootCDN 加载失败，切换到 unpkg...');
+        }
+    </script>
+
+    <!-- 最终兜底：本地提示 -->
+    <script>
+        window.addEventListener('load', function() {
+            if (typeof Vue === 'undefined') {
+                document.body.innerHTML = '<div style="text-align:center;padding:50px;font-family:Arial;">' +
+                    '<h2>⚠️ Vue 加载失败</h2>' +
+                    '<p>请检查网络连接，或下载 Vue 文件到本地：</p>' +
+                    '<ol style="text-align:left;max-width:600px;margin:20px auto;">' +
+                    '<li>访问：<a href="https://cdn.bootcdn.net/ajax/libs/vue/3.3.4/vue.global.min.js" target="_blank">https://cdn.bootcdn.net/ajax/libs/vue/3.3.4/vue.global.min.js</a></li>' +
+                    '<li>保存为 <code>vue.global.min.js</code></li>' +
+                    '<li>将本文件中的 script src 改为 <code>./vue.global.min.js</code></li>' +
+                    '</ol>' +
+                    '<button onclick="location.reload()" style="padding:10px 30px;margin-top:20px;">刷新页面</button>' +
+                    '</div>';
+            } else {
+                console.log('✅ Vue 版本:', Vue.version);
+            }
+        });
+    </script>
+
+    <style>
+        [v-cloak] { display: none; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; color: #333; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header {
+            background: #fff; padding: 20px; border-radius: 12px; margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08); display: flex; gap: 15px; align-items: center; flex-wrap: wrap;
+        }
+        .header input {
+            flex: 1; padding: 10px 15px; border: 2px solid #e6f4ff; border-radius: 8px; font-size: 14px; outline: none;
+            transition: all 0.3s; min-width: 300px;
+        }
+        .header input:focus { border-color: #1890ff; box-shadow: 0 0 0 3px rgba(24,144,255,0.1); }
+
+        .btn {
+            padding: 10px 24px; border: none; border-radius: 8px; font-size: 14px; cursor: pointer;
+            font-weight: 600; transition: all 0.3s;
+        }
+        .btn-connect { background: #1890ff; color: #fff; }
+        .btn-connect:hover { background: #096dd9; }
+        .btn-connect.active { background: #ff4d4f; }
+        .btn-connect.active:hover { background: #cf1322; }
+        .btn:disabled { background: #d9d9d9; cursor: not-allowed; }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+        .status-dot.online { background: #52c41a; box-shadow: 0 0 8px #52c41a; }
+        .status-dot.offline { background: #ff4d4f; }
+        .room-user-box {
+            background: #fff; padding: 15px; border-radius: 12px; margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .room-user-box h3 { margin-bottom: 12px; color: #1890ff; border-bottom: 1px solid #f0f0f0; padding-bottom: 8px; }
+
+        .room-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 12px;
+        }
+        .room-card {
+            background: linear-gradient(135deg, #f9f9f9 0%, #fff 100%);
+            border: 2px solid #e6f4ff;
+            border-radius: 8px;
+            padding: 12px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+
+        /* 左侧彩色线条 */
+        .room-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 3px;
+            height: 100%;
+            background: currentColor;
+            opacity: 0.6;
+        }
+
+        .room-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        /* 第一行：数据区 */
+        .room-data {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        /* 第二行：信息区 */
+        .room-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 6px;
+            border-top: 1px dashed rgba(0,0,0,0.1);
+            font-size: 11px;
+        }
+
+        .room-card .room-name {
+            font-weight: 600;
+            color: #333;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            margin-right: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* 状态点 */
+        .room-status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #d9d9d9;
+            transition: all 0.3s;
+            flex-shrink: 0;
+        }
+
+        .room-status-dot.active {
+            background: #52c41a;
+            box-shadow: 0 0 6px #52c41a;
+        }
+
+        .room-time {
+            color: #999;
+            flex-shrink: 0;
+        }
+
+        .online { color: #52c41a; font-weight: bold; }
+        .pv { color: #fa8c16; font-weight: bold; }
+
+        .content { display: flex; gap: 15px; justify-content: space-between; flex-wrap: wrap; }
+        .module {
+            flex: 1; min-width: 350px; background: #fff; border-radius: 12px; padding: 15px;
+            max-height: 700px; overflow-y: auto; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            scroll-behavior: smooth;
+        }
+        .module h3 { margin-bottom: 12px; color: #333; border-bottom: 2px solid #1890ff; padding-bottom: 8px; font-size: 16px; }
+
+        /* 消息列表的 item 样式，改为更具体的选择器避免冲突 */
+        .module .item {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 10px;
+            padding: 10px;
+            position: relative;
+            border-radius: 8px;
+            border: 1px solid #f0f0f0;
+            transition: background 0.2s;
+            cursor: pointer;
+            overflow: hidden;
+        }
+        .module .item:hover { background: #fafafa; border-color: #d9d9d9; }
+
+        .room-watermark {
+            position: absolute;
+            bottom: 5px;
+            right: 8px;
+            font-size: 11px;
+            font-weight: bold;
+            color: rgba(0, 0, 0, 0.15);
+            pointer-events: none;
+            z-index: 1;
+            letter-spacing: 1px;
+            max-width: 150px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .avatar { width: 36px; height: 36px; margin-right: 10px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.1); position: relative; z-index: 2; }
+        .user-line { display: flex; flex-wrap: wrap; align-items: center; line-height: 1.5; position: relative; z-index: 2; }
+        .nickname { margin-right: 6px; font-weight: 600; }
+        .level-icon, .fanclub-icon { height: 18px; width: auto; margin-right: 4px; }
+        .gift-icon { width: 24px; height: 24px; margin: 0 6px; vertical-align: middle; }
+        .emoji-img { width: 24px; height: 24px; vertical-align: middle; margin: 0 2px; }
+        .colon { margin: 0 4px; color: #999; }
+        .content-text { color: #333; word-break: break-all; }
+        .level-55 { color: #fa541c !important; font-weight: bold; }
+        .level-70 { color: #d32029 !important; font-weight: 800; font-size: 15px; text-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+        .join-room-text {
+            background-color: #e6f7ff; padding: 2px 8px; border-radius: 4px;
+            margin-left: 6px; font-size: 13px; color: #1890ff;
+        }
+        .join-room-text .room-name { font-weight: bold; color: #722ed1; }
+        .empty-tip { text-align: center; color: #999; padding: 40px 0; font-size: 14px; }
+
+    </style>
+</head>
+<body>
+
+<div id="app" class="container" v-cloak>
+    <div class="header">
+        <span class="status-dot" :class="isConnected ? 'online' : 'offline'"></span>
+        <input v-model="wsUrl" placeholder="输入 WSS 地址，例如：wss://api.example.com/ws" />
+        <button class="btn btn-connect" :class="{ active: isConnected }" @click="toggleWS" :disabled="!wsUrl">
+            {{ isConnected ? "断开连接" : "连接" }}
+        </button>
+    </div>
+
+    <div class="room-user-box" v-if="Object.keys(roomUserStats).length > 0">
+        <h3>直播间实时数据（{{ Object.keys(roomUserStats).length }}）</h3>
+        <div class="room-grid">
+            <div
+                class="room-card"
+                v-for="(room, roomName) in sortedRoomStats"
+                :key="roomName"
+                :style="{
+                    color: getRoomColor(roomName),
+                    opacity: visibleRooms.includes(roomName) ? 1 : 0.4,
+                    cursor: 'pointer'
+                }"
+                @click="toggleRoom(roomName)"
+            >
+                <div class="room-data">
+                    <span>在线：<span class="online">{{ room.total }}</span> 人</span>
+                    <span>场观：<span class="pv">{{ room.totalPv }}</span></span>
+                </div>
+                <div class="room-info">
+                    <span class="room-name">
+                        {{ roomName }}
+                        <span class="room-status-dot" :class="{ active: visibleRooms.includes(roomName) }"></span>
+                    </span>
+                    <span class="room-time">{{ room.time }}</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+    <div class="content">
+        <div class="module" ref="chatBox">
+            <h3>聊天 ({{ filteredChatMessages.length }})</h3>
+            <div v-if="filteredChatMessages.length === 0" class="empty-tip">暂无消息</div>
+            <div
+                class="item"
+                v-for="(msg, idx) in filteredChatMessages"
+                :key="idx"
+                :style="{ backgroundColor: getRoomBgColor(msg.roomName) }"
+                @click="goToUser(msg.secUid)"
+            >
+                <div class="room-watermark">{{ msg.roomName }}</div>
+                <img :src="msg.avatar" class="avatar" onerror="this.src='https://via.placeholder.com/36'"/>
+                <div class="user-line">
+                    <strong class="nickname">{{ msg.userName }}</strong>
+                    <img v-if="msg.levelIcon" :src="msg.levelIcon" class="level-icon" />
+                    <img v-if="msg.fanClubIcon" :src="msg.fanClubIcon" class="fanclub-icon" />
+                    <span class="colon">：</span>
+                    <span class="content-text" v-html="replaceEmoji(msg.content)"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="module" ref="giftBox">
+            <h3>礼物 ({{ filteredGiftMessages.length }})</h3>
+            <div v-if="filteredGiftMessages.length === 0" class="empty-tip">暂无礼物</div>
+            <div
+                class="item"
+                v-for="(msg, idx) in filteredGiftMessages"
+                :key="idx"
+                :style="{ backgroundColor: getRoomBgColor(msg.roomName) }"
+                @click="goToUser(msg.secUid)"
+            >
+                <div class="room-watermark">{{ msg.roomName }}</div>
+                <img :src="msg.avatar" class="avatar" onerror="this.src='https://via.placeholder.com/36'"/>
+                <div class="user-line">
+                    <strong class="nickname">{{ msg.userName }}</strong>
+                    <img v-if="msg.levelIcon" :src="msg.levelIcon" class="level-icon" />
+                    <img v-if="msg.fanClubIcon" :src="msg.fanClubIcon" class="fanclub-icon" />
+                    <span style="margin: 0 4px; color: #999;">送出</span>
+                    <img :src="msg.giftIcon" class="gift-icon" onerror="this.style.display='none'"/>
+                    <span style="color: #ff7a45; font-weight: bold;">{{ msg.giftName }}</span>
+                    <span> x {{ msg.count }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="module" ref="joinBox">
+            <h3>进入直播间 ({{ filteredJoinMessages.length }})</h3>
+            <div v-if="filteredJoinMessages.length === 0" class="empty-tip">暂无进入记录</div>
+            <div
+                class="item"
+                v-for="(msg, idx) in filteredJoinMessages"
+                :key="idx"
+                @click="goToUser(msg.secUid)"
+                :style="{ backgroundColor: getRoomBgColor(msg.roomName) }"
+            >
+                <div class="room-watermark">{{ msg.roomName }}</div>
+                <img :src="msg.avatar" class="avatar" onerror="this.src='https://via.placeholder.com/36'"/>
+                <div class="user-line">
+                    <strong :class="['nickname', msg.levelClass]">{{ msg.userName }}</strong>
+                    <img v-if="msg.levelIcon" :src="msg.levelIcon" class="level-icon" />
+                    <img v-if="msg.fanClubIcon" :src="msg.fanClubIcon" class="fanclub-icon" />
+                    <span :class="['join-room-text', msg.levelClass]">
+                        进入 <span class="room-name">{{ msg.roomName }}</span> 直播间
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const { createApp, ref, nextTick, onUnmounted, computed, watch } = Vue
+
+    // 加载表情映射
+    const emojiMap = {}
+    fetch('./emoji.json')
+        .then(res => res.json())
+        .then(data => Object.assign(emojiMap, data))
+        .catch(err => console.error('表情加载失败', err))
+
+    createApp({
+        setup() {
+            const wsUrl = ref('ws://127.0.0.1:8081?token=dytool_secret')
+            const isConnected = ref(false)
+            let socket = null
+            let reconnectTimer = null
+            const chatMessages = ref([])
+            const giftMessages = ref([])
+            const joinMessages = ref([])
+            const roomUserStats = ref({})
+
+            const chatBox = ref(null)
+            const giftBox = ref(null)
+            const joinBox = ref(null)
+
+            // 用户可见的房间列表
+            const visibleRooms = ref([])
+
+            // 已知的房间集合（用于判断是否为新房间）
+            const knownRooms = new Set()
+
+            // 房间列表
+            const roomList = computed(() => {
+                return Object.entries(roomUserStats.value)
+            })
+
+            // 监听房间数据变化
+            watch(() => Object.keys(roomUserStats.value), (newRooms) => {
+                // 找出真正新增的房间
+                const trulyNewRooms = newRooms.filter(room => !knownRooms.has(room))
+
+                // 标记所有当前房间为已知
+                newRooms.forEach(room => knownRooms.add(room))
+
+                // 首次加载：全选
+                if (visibleRooms.value.length === 0 && newRooms.length > 0) {
+                    visibleRooms.value = [...newRooms]
+                    return
+                }
+
+                // 有新房间出现：自动勾选
+                if (trulyNewRooms.length > 0) {
+                    trulyNewRooms.forEach(room => {
+                        if (!visibleRooms.value.includes(room)) {
+                            visibleRooms.value.push(room)
+                        }
+                    })
+                }
+
+                // 移除已下线的房间
+                visibleRooms.value = visibleRooms.value.filter(room => newRooms.includes(room))
+            }, { deep: true })
+
+            // 切换单个房间
+            const toggleRoom = (roomName) => {
+                const index = visibleRooms.value.indexOf(roomName)
+                if (index > -1) {
+                    visibleRooms.value.splice(index, 1)
+                } else {
+                    visibleRooms.value.push(roomName)
+                }
+            }
+
+            // 切换全选
+            const toggleAllRooms = () => {
+                if (visibleRooms.value.length === roomList.value.length) {
+                    visibleRooms.value = []
+                } else {
+                    visibleRooms.value = roomList.value.map(([name]) => name)
+                }
+            }
+
+            // 表情替换函数
+            const replaceEmoji = (text) => {
+                if (!text) return ''
+                return text.replace(/\[([^\]]+)\]/g, (match, name) => {
+                    const key = `[${name}]`
+                    return emojiMap[key] ? `<img src="${emojiMap[key]}" class="emoji-img" />` : match
+                })
+            }
+
+            // 按在线人数排序的房间统计
+            const sortedRoomStats = computed(() => {
+                return Object.entries(roomUserStats.value)
+                    .sort((a, b) => (b[1].total || 0) - (a[1].total || 0))
+                    .reduce((acc, [key, val]) => {
+                        acc[key] = val
+                        return acc
+                    }, {})
+            })
+
+            // 筛选后的消息列表
+            const filteredChatMessages = computed(() => {
+                if (visibleRooms.value.length === 0) return []
+                return chatMessages.value.filter(msg => visibleRooms.value.includes(msg.roomName))
+            })
+
+            const filteredGiftMessages = computed(() => {
+                if (visibleRooms.value.length === 0) return []
+                return giftMessages.value.filter(msg => visibleRooms.value.includes(msg.roomName))
+            })
+
+            const filteredJoinMessages = computed(() => {
+                if (visibleRooms.value.length === 0) return []
+                return joinMessages.value.filter(msg => visibleRooms.value.includes(msg.roomName))
+            })
+
+            const scrollToBottom = (boxRef) => {
+                nextTick(() => {
+                    if (boxRef.value) {
+                        boxRef.value.scrollTop = boxRef.value.scrollHeight
+                    }
+                })
+            }
+
+            const goToUser = (secUid) => {
+                if (secUid) {
+                    window.open(`https://www.douyin.com/user/${secUid}`, '_blank')
+                }
+            }
+
+            const formatTime = (timestamp) => {
+                if (!timestamp) return new Date().toLocaleTimeString()
+                const d = new Date(Number(timestamp))
+                return d.toLocaleTimeString()
+            }
+
+            const connectWS = () => {
+                if (!wsUrl.value) return
+                if (socket) socket.close()
+
+                socket = new WebSocket(wsUrl.value)
+
+                socket.onopen = () => {
+                    isConnected.value = true
+                    console.log('已连接 WebSocket')
+
+                    // 清空旧数据
+                    chatMessages.value = []
+                    giftMessages.value = []
+                    joinMessages.value = []
+                    roomUserStats.value = {}
+                    visibleRooms.value = []
+                    knownRooms.clear()
+
+                    if (reconnectTimer) {
+                        clearTimeout(reconnectTimer)
+                        reconnectTimer = null
+                    }
+                }
+
+                socket.onmessage = (event) => {
+                    try {
+                        const msg = JSON.parse(event.data)
+
+                        const msgType = msg.type || msg.method || msg.common?.method
+
+                        switch (msgType) {
+                            case 'WebcastChatMessage':
+                            case 'WebcastScreenChatMessage':
+                                const chatUser = msg.data?.user || msg.user || {}
+                                var content = msg.data?.content || msg.content || ''
+                                if (msgType === 'WebcastScreenChatMessage'){
+                                    content = `【飘屏消息】${content}`
+                                }
+
+                                chatMessages.value.push({
+                                    userName: chatUser.nickname || chatUser.nickName || '未知',
+                                    content: content,
+                                    avatar: chatUser.avatarThumb?.urlList?.[0] || chatUser.AvatarThumb?.url || '',
+                                    levelIcon: chatUser.payGrade?.newImIconWithLevel?.urlList?.[0] || chatUser.PayGrade?.newImIconWithLevel?.url || '',
+                                    fanClubIcon: chatUser.fansClub?.data?.badge?.icons?.['4']?.urlList?.[0] || chatUser.FansClub?.data?.badge?.icons?.['4']?.url || '',
+                                    roomName: msg.roomName || msg.roomname || msg.common?.roomId || '未知房间',
+                                    secUid: chatUser.secUid || chatUser.webcastUid || '',
+                                })
+                                scrollToBottom(chatBox)
+                                break
+
+                            case 'WebcastGiftMessage':
+                                const giftUser = msg.user || msg.data?.user || {}
+                                 const giftNameAV =  msg.gift?.name + `(${msg.gift?.diamondCount})`
+                                if (msg.gift?.diamondCount > 1){
+                                    giftMessages.value.push({
+                                    userName: giftUser.nickname || giftUser.nickName || '未知',
+                                    avatar: giftUser.avatarThumb?.urlList?.[0] || '',
+                                    giftName:giftNameAV || '未知礼物',
+                                    giftIcon: msg.gift?.icon?.urlList?.[0] || msg.gift?.image?.urlList?.[0] || '',
+                                    count: msg.repeatCount || msg.comboCount || 1,
+                                    levelIcon: giftUser.payGrade?.newImIconWithLevel?.urlList?.[0] || '',
+                                    fanClubIcon: giftUser.fansClub?.data?.badge?.icons?.['4']?.urlList?.[0] || '',
+                                    roomName: msg.roomName || msg.roomname || msg.common?.roomId || '未知房间',
+                                    secUid: giftUser.secUid || giftUser.webcastUid || '',
+                                })
+                                scrollToBottom(giftBox)
+                                }
+
+                                break
+
+                            case 'WebcastMemberMessage':
+                                const memberUser = msg.data?.user || msg.user || {}
+                                const pieces = msg.data?.common?.displayText?.pieces?.[0]
+                                const joinUser = pieces?.userValue?.user || memberUser
+
+                                const level = joinUser?.payGrade?.level || joinUser?.PayGrade?.level || 0
+                                if (level > 35) {
+                                    let levelClass = ''
+                                    if (level > 70) {
+                                        levelClass = 'level-70'
+                                    } else if (level > 55) {
+                                        levelClass = 'level-55'
+                                    }
+
+                                    joinMessages.value.push({
+                                        userName: joinUser.nickname || joinUser.nickName || '未知',
+                                        avatar: joinUser.avatarThumb?.urlList?.[0] || joinUser.AvatarThumb?.url || '',
+                                        levelIcon: joinUser.payGrade?.newImIconWithLevel?.urlList?.[0] || '',
+                                        fanClubIcon: joinUser.fansClub?.data?.badge?.icons?.['4']?.urlList?.[0] || '',
+                                        roomName: msg.roomName || msg.roomname || msg.common?.roomId || '未知房间',
+                                        levelClass,
+                                        secUid: joinUser.secUid || joinUser.webcastUid || '',
+                                    })
+                                    scrollToBottom(joinBox)
+                                }
+                                break
+
+                            case 'WebcastRoomUserSeqMessage':
+                                const seqRoomName = msg.roomName || msg.roomname || msg.common?.roomId || '未知房间'
+                                roomUserStats.value[seqRoomName] = {
+                                    total: msg.total || msg.totalUser || 0,
+                                    totalPv: msg.totalPvForAnchor || msg.onlineUserForAnchor || '0',
+                                    time: formatTime(msg.common?.createTime),
+                                }
+                                break
+                            default:
+                                // console.log('未处理消息类型:', msgType)
+                        }
+                    } catch (e) {
+                        console.error('消息解析失败', e, event.data.substring(0, 200))
+                    }
+                }
+
+                socket.onerror = (err) => {
+                    console.error('WebSocket 错误', err)
+                    reconnect()
+                }
+
+                socket.onclose = () => {
+                    console.warn('WebSocket 已断开')
+                    isConnected.value = false
+                    socket = null
+                    reconnect()
+                }
+            }
+
+            const reconnect = () => {
+                if (!reconnectTimer && isConnected.value) {
+                    reconnectTimer = setTimeout(() => {
+                        console.log('尝试重连 WebSocket...')
+                        connectWS()
+                    }, 5000)
+                }
+            }
+
+            const disconnectWS = () => {
+                if (socket) {
+                    socket.close()
+                    socket = null
+                }
+                isConnected.value = false
+                if (reconnectTimer) {
+                    clearTimeout(reconnectTimer)
+                    reconnectTimer = null
+                }
+            }
+
+            const toggleWS = () => {
+                isConnected.value ? disconnectWS() : connectWS()
+            }
+
+            function getRoomClass(roomName) {
+                let hash = 0
+                for (let i = 0; i < roomName.length; i++) {
+                    hash = roomName.charCodeAt(i) + ((hash << 5) - hash)
+                }
+                const index = Math.abs(hash) % 20
+                return `room-color-${index}`
+            }
+
+            function getRoomColor(roomName) {
+                // 使用黄金角度（137.5°）分散颜色，保证相邻房间颜色差异最大
+                let hash = 0
+                for (let i = 0; i < roomName.length; i++) {
+                    hash = roomName.charCodeAt(i) + ((hash << 5) - hash)
+                }
+                const hue = (Math.abs(hash) * 137.508) % 360  // 黄金角度
+                return `hsl(${hue}, 75%, 55%)`
+            }
+
+            function getRoomBgColor(roomName) {
+                // 背景色使用相同色相，但降低饱和度和提高亮度
+                let hash = 0
+                for (let i = 0; i < roomName.length; i++) {
+                    hash = roomName.charCodeAt(i) + ((hash << 5) - hash)
+                }
+                const hue = (Math.abs(hash) * 137.508) % 360
+                return `hsl(${hue}, 50%, 94%)`
+            }
+
+            onUnmounted(() => {
+                disconnectWS()
+            })
+            return {
+                wsUrl, isConnected, toggleWS,
+                visibleRooms, roomList, toggleRoom, toggleAllRooms,
+                chatMessages, giftMessages, joinMessages, roomUserStats, sortedRoomStats,
+                filteredChatMessages, filteredGiftMessages, filteredJoinMessages,
+                chatBox, giftBox, joinBox,
+                goToUser, getRoomClass, getRoomColor, getRoomBgColor, replaceEmoji
+            }
+        }
+    }).mount('#app')
+</script>
+
+</body>
+</html>

@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>粉丝灯牌展示</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            font-family: 'Microsoft YaHei', sans-serif;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+            padding: 40px 100px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 50px;
+        }
+
+        .header h1 {
+            font-size: 3em;
+            color: #ffd76a;
+            text-shadow: 0 0 20px rgba(255, 215, 100, 0.5);
+            margin-bottom: 10px;
+        }
+
+        .header .notice {
+            font-size: 1em;
+            color: rgba(255, 255, 255, 0.4);
+            margin-top: 10px;
+        }
+
+        .header .room-name {
+            font-size: 1.5em;
+            color: #fff;
+            opacity: 0.8;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 20px 40px;
+            border-radius: 15px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .stat-item .number {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #ffd76a;
+        }
+
+        .stat-item .label {
+            font-size: 1em;
+            color: #fff;
+            opacity: 0.7;
+            margin-top: 5px;
+        }
+
+        .scroll-top-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ffd76a, #ff9500);
+            color: #1a1a2e;
+            border: none;
+            font-size: 1.5em;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 215, 100, 0.4);
+            transition: all 0.3s;
+            z-index: 999;
+            display: none;
+        }
+
+        .scroll-top-btn.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .scroll-top-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(255, 215, 100, 0.6);
+        }
+
+        .filter-bar {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .filter-btn {
+            padding: 10px 25px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 1em;
+        }
+
+        .filter-btn:hover, .filter-btn.active {
+            background: #ffd76a;
+            color: #1a1a2e;
+            border-color: #ffd76a;
+        }
+
+        .search-input {
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            border-radius: 25px;
+            font-size: 1em;
+            width: 250px;
+            outline: none;
+        }
+
+        .search-input::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .search-input:focus {
+            border-color: #ffd76a;
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 15px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border-color: rgba(255, 215, 100, 0.5);
+        }
+
+        .card .sequence {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-20deg);
+            font-size: 4em;
+            font-weight: 900;
+            color: rgba(255, 215, 100, 0.08);
+            z-index: 1;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .card .level-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1em;
+            color: #fff;
+        }
+
+        .level-16 { background: linear-gradient(135deg, #00d2ff, #3a7bd5); }
+        .level-17 { background: linear-gradient(135deg, #c58cff, #9b59b6); }
+        .level-18 { background: linear-gradient(135deg, #c58cff, #9b59b6); }
+        .level-19 { background: linear-gradient(135deg, #c58cff, #9b59b6); }
+        .level-20 { background: linear-gradient(135deg, #ffd76a, #ff9500); }
+        .level-default { background: linear-gradient(135deg, #74b9ff, #0984e3); }
+
+        .card .avatar {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            margin-bottom: 12px;
+            transition: all 0.3s;
+        }
+
+        .avatar-link {
+            display: inline-block;
+            margin-bottom: 12px;
+        }
+
+        .avatar-link:hover .avatar {
+            border-color: #ffd76a;
+            box-shadow: 0 0 15px rgba(255, 215, 100, 0.5);
+            transform: scale(1.05);
+        }
+
+        .card .nickname {
+            font-size: 1.1em;
+            font-weight: bold;
+            color: #fff;
+            margin-bottom: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .card .display-id {
+            font-size: 0.85em;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 12px;
+        }
+
+        .card .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            font-size: 0.85em;
+        }
+
+        .card .info-label {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .card .info-value {
+            color: #ffd76a;
+            font-weight: bold;
+        }
+
+        .card .time-row {
+            font-size: 0.8em;
+            color: rgba(255, 255, 255, 0.4);
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            line-height: 1.6;
+        }
+
+        .card .intimacy-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            margin-top: 15px;
+            overflow: hidden;
+        }
+
+        .card .intimacy-progress {
+            height: 100%;
+            background: linear-gradient(90deg, #ffd76a, #ff9500);
+            border-radius: 3px;
+            transition: width 0.5s;
+        }
+
+        .loading {
+            text-align: center;
+            color: #fff;
+            font-size: 1.5em;
+            padding: 100px;
+        }
+
+        @media (max-width: 768px) {
+            .container { padding: 20px 10px; }
+            .header h1 { font-size: 2em; }
+            .grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+            .stats { gap: 10px; }
+            .stat-item { padding: 15px 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏆 机车妹妹粉丝灯牌</h1>
+<!--            <div class="notice">本页面展示数据为非官方统计，仅供参考。数据来源公开信息。</div>-->
+        </div>
+
+        <div class="stats" id="stats">
+            <div class="stat-item">
+                <div class="number" id="level20Count">-</div>
+                <div class="label">20 级</div>
+            </div>
+            <div class="stat-item">
+                <div class="number" id="level19Count">-</div>
+                <div class="label">19 级</div>
+            </div>
+            <div class="stat-item">
+                <div class="number" id="level18Count">-</div>
+                <div class="label">18 级</div>
+            </div>
+            <div class="stat-item">
+                <div class="number" id="level17Count">-</div>
+                <div class="label">17 级</div>
+            </div>
+            <div class="stat-item">
+                <div class="number" id="level16Count">-</div>
+                <div class="label">16 级</div>
+            </div>
+            <div class="stat-item">
+                <div class="number" id="level16PlusCount">-</div>
+                <div class="label">16 级及以上</div>
+            </div>
+        </div>
+
+        <div class="filter-bar">
+            <input type="text" id="searchInput" placeholder="搜索昵称或 ID..." class="search-input">
+            <button class="filter-btn active" data-level="all">全部</button>
+            <button class="filter-btn" data-level="20">20 级</button>
+            <button class="filter-btn" data-level="19">19 级</button>
+            <button class="filter-btn" data-level="18">18 级</button>
+            <button class="filter-btn" data-level="17">17 级</button>
+            <button class="filter-btn" data-level="16">16 级</button>
+            <button class="filter-btn" data-level="15">15 及以下</button>
+        </div>
+
+        <div class="grid" id="grid">
+            <div class="loading">加载中...</div>
+        </div>
+    </div>
+
+    <button class="scroll-top-btn" id="scrollTopBtn" title="回到顶部">↑</button>
+
+    <script type="module">
+        import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
+
+        const supabase = createClient(
+            'https://dgsbnlbdcruklokysyxz.supabase.co',
+            'sb_publishable_rUq7K_iWl8Bua_JPIXgxCA_wVlbvLSE'
+        )
+
+        let allData = []
+        let currentFilter = 'all'
+        let searchKeyword = ''
+
+        async function loadData() {
+            const { data, error } = await supabase
+                .from('fans_members')
+                .select('*')
+                .order('intimacy', { ascending: false })
+
+            if (error) {
+                console.error('加载失败:', error)
+                document.getElementById('grid').innerHTML = '<div class="loading">加载失败</div>'
+                return
+            }
+
+            allData = data || []
+            updateStats()
+            renderCards()
+        }
+
+        function updateStats() {
+            document.getElementById('level20Count').textContent = allData.filter(d => d.fans_club_level === 20).length
+            document.getElementById('level19Count').textContent = allData.filter(d => d.fans_club_level === 19).length
+            document.getElementById('level18Count').textContent = allData.filter(d => d.fans_club_level === 18).length
+            document.getElementById('level17Count').textContent = allData.filter(d => d.fans_club_level === 17).length
+            document.getElementById('level16Count').textContent = allData.filter(d => d.fans_club_level === 16).length
+            document.getElementById('level16PlusCount').textContent = allData.filter(d => d.fans_club_level >= 16).length
+        }
+        function renderCards() {
+            const grid = document.getElementById('grid')
+            let filtered = currentFilter === 'all'
+                ? allData
+                : currentFilter === '15'
+                    ? allData.filter(d => d.fans_club_level <= 15)
+                    : allData.filter(d => d.fans_club_level == currentFilter)
+
+            if (searchKeyword) {
+                filtered = filtered.filter(d =>
+                    (d.nickname && d.nickname.includes(searchKeyword)) ||
+                    (d.display_id && d.display_id.includes(searchKeyword))
+                )
+            }
+            if (filtered.length === 0) {
+                grid.innerHTML = '<div class="loading">未找到相关数据</div>'
+                return
+            }
+                        grid.innerHTML = filtered.map(fan => {
+                const level = fan.fans_club_level || 0
+                const levelClass = level >= 16 && level <= 20 ? `level-${level}` : 'level-default'
+                const globalIndex = allData.indexOf(fan) + 1
+
+                const joinDate = fan.participate_time_str ? fan.participate_time_str.split(' ')[0] : '-'
+                const updateDate = fan.update_str ? fan.update_str.split(' ')[0] : '-'
+                const profileUrl = fan.sec_uid ? `https://www.douyin.com/user/${fan.sec_uid}` : '#'
+
+                return `
+                    <div class="card">
+                        <div class="sequence">#${globalIndex}</div>
+                        <div class="level-badge ${levelClass}">${level}</div>
+                        <a href="${profileUrl}" target="_blank" class="avatar-link">
+                            <img class="avatar" src="${fan.avatar_thumb || ''}" alt="${fan.nickname}">
+                        </a>
+                        <div class="nickname">${fan.nickname || '未知'}</div>
+                        <div class="display-id">@${fan.display_id || '-'}</div>
+                        <div class="info-row">
+                            <span class="info-label">亲密度</span>
+                            <span class="info-value">${fan.intimacy_str || '-'}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">等  级</span>
+                            <span class="info-value">${fan.paygrade_level || '-'}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">城  市</span>
+                            <span class="info-value">${fan.city || fan.location_city || '-'}</span>
+                        </div>
+                        <div class="time-row">
+                            <div>加入：${joinDate}</div>
+                            <div>更新：${updateDate}</div>
+                        </div>
+                    </div>
+                `
+            }).join('')
+
+        }
+
+        // 滚动到顶部按钮
+        const scrollTopBtn = document.getElementById('scrollTopBtn')
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 300) {
+                scrollTopBtn.classList.add('show')
+            } else {
+                scrollTopBtn.classList.remove('show')
+            }
+        })
+
+        scrollTopBtn.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+        })
+        // 搜索框
+        let searchTimer
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            clearTimeout(searchTimer)
+            searchTimer = setTimeout(() => {
+                searchKeyword = e.target.value.trim()
+                renderCards()
+            }, 300)
+        })
+
+        // 筛选按钮
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'))
+                btn.classList.add('active')
+                currentFilter = btn.dataset.level
+                renderCards()
+            })
+        })
+
+        // 实时订阅
+        const channel = supabase.channel('fans-members-updates')
+        channel
+            .on('postgres_changes', {
+                event: '*',
+                schema: 'public',
+                table: 'fans_members'
+            }, () => {
+                loadData()
+            })
+            .subscribe()
+
+        await loadData()
+    </script>
+</body>
+</html>
