@@ -900,9 +900,6 @@
 
                 return {
 
-                    '排名':
-                        globalIndex,
-
                     '昵称':
                         fan.nickname || '',
 
@@ -920,25 +917,11 @@
                     '等级':
                         fan.paygrade_level || '',
 
-                    '城市':
-                        fan.city ||
-                        fan.location_city ||
-                        '',
-
                     '加入时间':
                         fan.participate_time_str || '',
 
                     '更新时间':
                         fan.update_str || '',
-
-                    'UID':
-                        fan.uid || '',
-
-                    'sec_uid':
-                        fan.sec_uid || '',
-
-                    '头像地址':
-                        fan.avatar_thumb || '',
 
                     '抖音主页':
                         fan.sec_uid
